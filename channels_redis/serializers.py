@@ -75,10 +75,10 @@ class BaseMessageSerializer(abc.ABC):
         if self.random_prefix_length > 0:
             # provide random prefix
             message = (
-                random.getrandbits(8 * self.random_prefix_length).to_bytes(
+                message
+                + random.getrandbits(8 * self.random_prefix_length).to_bytes(
                     self.random_prefix_length, "big"
                 )
-                + message
             )
         return message
 
