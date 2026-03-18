@@ -38,7 +38,6 @@ class BaseMessageSerializer(abc.ABC):
                     "Cannot run with encryption without 'cryptography' installed."
                 )
             sub_fernets = [self.make_fernet(key) for key in symmetric_encryption_keys]
-            self.crypter = MultiFernet(sub_fernets)
         else:
             self.crypter = None
 
