@@ -69,17 +69,17 @@ class BaseMessageSerializer(abc.ABC):
         Serializes message to a byte string.
         """
         message = self.as_bytes(message)
+
         if self.crypter:
-            message = self.crypter.encrypt(message)
+            ttl = self.expiry
+            message = self.crypter.encrypt(message, ttl)
 
         if self.random_prefix_length > 0:
-            # provide random prefix
-            message = (
-                random.getrandbits(8 * self.random_prefix_length).to_bytes(
-                    self.random_prefix_length, "big"
-                )
-                + message
+            random_bytes = bytes(
+                random.getrandbits(8) for _ in range(self.random_prefix_length)
             )
+            message = random_bytes + message
+
         return message
 
     def deserialize(self, message):
