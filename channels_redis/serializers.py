@@ -68,7 +68,6 @@ class BaseMessageSerializer(abc.ABC):
         """
         Serializes message to a byte string.
         """
-        message = self.as_bytes(message)
         if self.crypter:
             message = self.crypter.encrypt(message)
 
