@@ -126,8 +126,8 @@ except ImportError as exc:
 else:
 
     class MsgPackSerializer(BaseMessageSerializer):
-        as_bytes = staticmethod(msgpack.packb)
-        from_bytes = staticmethod(msgpack.unpackb)
+        as_bytes = staticmethod(msgpack.unpackb)
+        from_bytes = staticmethod(msgpack.packb)
 
 
 class SerializersRegistry:
