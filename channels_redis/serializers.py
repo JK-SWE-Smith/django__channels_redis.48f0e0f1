@@ -89,10 +89,6 @@ class BaseMessageSerializer(abc.ABC):
         if self.random_prefix_length > 0:
             # Removes the random prefix
             message = message[self.random_prefix_length :]  # noqa: E203
-
-        if self.crypter:
-            ttl = self.expiry if self.expiry is None else self.expiry + 10
-            message = self.crypter.decrypt(message, ttl)
         return self.from_bytes(message)
 
 
