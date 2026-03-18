@@ -159,7 +159,7 @@ class SerializersRegistry:
         try:
             serializer_class = self._registry[format]
         except KeyError:
-            raise SerializerDoesNotExist(format)
+            return None
 
         return serializer_class(*args, **kwargs)
 
