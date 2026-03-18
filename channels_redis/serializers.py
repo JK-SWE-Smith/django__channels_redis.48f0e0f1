@@ -142,17 +142,6 @@ class SerializersRegistry:
         """
         Register a new serializer for given format
         """
-        assert isinstance(serializer_class, type) and (
-            issubclass(serializer_class, BaseMessageSerializer)
-            or (
-                hasattr(serializer_class, "serialize")
-                and hasattr(serializer_class, "deserialize")
-            )
-        ), """
-            `serializer_class` should be a class which implements `serialize` and `deserialize` method
-            or a subclass of `channels_redis.serializers.BaseMessageSerializer`
-        """
-
         self._registry[format] = serializer_class
 
     def get_serializer(self, format, *args, **kwargs):
