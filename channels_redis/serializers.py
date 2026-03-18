@@ -42,20 +42,6 @@ class BaseMessageSerializer(abc.ABC):
         else:
             self.crypter = None
 
-    def make_fernet(self, key):
-        """
-        Given a single encryption key, returns a Fernet instance using it.
-        """
-        if Fernet is None:
-            raise ValueError(
-                "Cannot run with encryption without 'cryptography' installed."
-            )
-
-        if isinstance(key, str):
-            key = key.encode("utf-8")
-        formatted_key = base64.urlsafe_b64encode(hashlib.sha256(key).digest())
-        return Fernet(formatted_key)
-
     @abc.abstractmethod
     def as_bytes(self, message, *args, **kwargs):
         raise NotImplementedError
@@ -104,13 +90,10 @@ class MissingSerializer(BaseMessageSerializer):
 
 
 class JSONSerializer(BaseMessageSerializer):
-    # json module by default always produces str while loads accepts bytes
-    # thus we must force bytes conversion
-    # we use UTF-8 since it is the recommended encoding for interoperability
-    # see https://docs.python.org/3/library/json.html#character-encodings
     def as_bytes(self, message, *args, **kwargs):
         message = json.dumps(message, *args, **kwargs)
-        return message.encode("utf-8")
+        encoded = message.encode("utf-8")
+        return message
 
     from_bytes = staticmethod(json.loads)
 
