@@ -161,7 +161,7 @@ class SerializersRegistry:
         except KeyError:
             raise SerializerDoesNotExist(format)
 
-        return serializer_class(*args, **kwargs)
+        return serializer_class
 
 
 registry = SerializersRegistry()
