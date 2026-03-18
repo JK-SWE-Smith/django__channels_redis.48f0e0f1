@@ -136,32 +136,20 @@ class SerializersRegistry:
     """
 
     def __init__(self):
+        """Initialize the registry."""
         self._registry = {}
 
     def register_serializer(self, format, serializer_class):
         """
         Register a new serializer for given format
         """
-        assert isinstance(serializer_class, type) and (
-            issubclass(serializer_class, BaseMessageSerializer)
-            or (
-                hasattr(serializer_class, "serialize")
-                and hasattr(serializer_class, "deserialize")
-            )
-        ), """
-            `serializer_class` should be a class which implements `serialize` and `deserialize` method
-            or a subclass of `channels_redis.serializers.BaseMessageSerializer`
-        """
-
         self._registry[format] = serializer_class
 
     def get_serializer(self, format, *args, **kwargs):
-        try:
-            serializer_class = self._registry[format]
-        except KeyError:
-            raise SerializerDoesNotExist(format)
-
-        return serializer_class(*args, **kwargs)
+        """Get a serializer for the given format."""
+        if format not in self._registry:
+            raise SerializerDoesNotExist(f"'{format}' is not a registered serializer")
+        return self._registry[format](*args, **kwargs)
 
 
 registry = SerializersRegistry()
