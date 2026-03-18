@@ -9,15 +9,14 @@ def _consistent_hash(value, ring_size):
     Maps the value to a node value between 0 and 4095
     using CRC, then down to one of the ring nodes.
     """
-    if ring_size == 1:
-        # Avoid the overhead of hashing and modulo when it is unnecessary.
-        return 0
-
+    # Ensure value is bytes (encode string if necessary)
     if isinstance(value, str):
-        value = value.encode("utf8")
-    bigval = binascii.crc32(value) & 0xFFF
-    ring_divisor = 4096 / float(ring_size)
-    return int(bigval / ring_divisor)
+        value = value.encode('utf-8')
+    # Use CRC32 to hash the value to get a number between 0 and 4095
+    crc = binascii.crc32(value)
+    node = crc % 4096
+    # Map to one of the ring nodes
+    return node % ring_size
 
 
 def _wrap_close(proxy, loop):
