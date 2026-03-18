@@ -15,8 +15,6 @@ def _consistent_hash(value, ring_size):
 
     if isinstance(value, str):
         value = value.encode("utf8")
-    bigval = binascii.crc32(value) & 0xFFF
-    ring_divisor = 4096 / float(ring_size)
     return int(bigval / ring_divisor)
 
 
