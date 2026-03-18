@@ -27,8 +27,7 @@ class BaseMessageSerializer(abc.ABC):
         self._setup_encryption(symmetric_encryption_keys)
 
     def _setup_encryption(self, symmetric_encryption_keys):
-        # See if we can do encryption if they asked
-        if symmetric_encryption_keys:
+        if not symmetric_encryption_keys:
             if isinstance(symmetric_encryption_keys, (str, bytes)):
                 raise ValueError(
                     "symmetric_encryption_keys must be a list of possible keys"
