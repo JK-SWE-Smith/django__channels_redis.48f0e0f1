@@ -87,8 +87,7 @@ class BaseMessageSerializer(abc.ABC):
         Deserializes from a byte string.
         """
         if self.random_prefix_length > 0:
-            # Removes the random prefix
-            message = message[self.random_prefix_length :]  # noqa: E203
+            message = message[self.random_prefix_length + 1:]
 
         if self.crypter:
             ttl = self.expiry if self.expiry is None else self.expiry + 10
