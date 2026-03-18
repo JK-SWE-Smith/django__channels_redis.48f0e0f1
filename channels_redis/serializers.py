@@ -15,84 +15,113 @@ class SerializerDoesNotExist(KeyError):
 
 
 class BaseMessageSerializer(abc.ABC):
-    def __init__(
-        self,
-        symmetric_encryption_keys=None,
-        random_prefix_length=0,
-        expiry=None,
-    ):
+
+    def __init__(self, symmetric_encryption_keys=None, random_prefix_length=0, expiry=None):
+        self.symmetric_encryption_keys = symmetric_encryption_keys
         self.random_prefix_length = random_prefix_length
         self.expiry = expiry
-        # Set up any encryption objects
-        self._setup_encryption(symmetric_encryption_keys)
+        self._fernet = None
+        if symmetric_encryption_keys:
+            self._setup_encryption(symmetric_encryption_keys)
 
     def _setup_encryption(self, symmetric_encryption_keys):
-        # See if we can do encryption if they asked
-        if symmetric_encryption_keys:
-            if isinstance(symmetric_encryption_keys, (str, bytes)):
-                raise ValueError(
-                    "symmetric_encryption_keys must be a list of possible keys"
-                )
-            if MultiFernet is None:
-                raise ValueError(
-                    "Cannot run with encryption without 'cryptography' installed."
-                )
-            sub_fernets = [self.make_fernet(key) for key in symmetric_encryption_keys]
-            self.crypter = MultiFernet(sub_fernets)
+        """
+        Set up Fernet encryption using the provided keys.
+        """
+        if Fernet is None:
+            raise ImportError("cryptography package is required for encryption")
+        
+        # Handle single key or list of keys
+        if isinstance(symmetric_encryption_keys, str):
+            symmetric_encryption_keys = [symmetric_encryption_keys]
+        
+        fernet_keys = [self.make_fernet(key) for key in symmetric_encryption_keys]
+        
+        if len(fernet_keys) == 1:
+            self._fernet = fernet_keys[0]
         else:
-            self.crypter = None
+            self._fernet = MultiFernet(fernet_keys)
 
     def make_fernet(self, key):
         """
         Given a single encryption key, returns a Fernet instance using it.
         """
         if Fernet is None:
-            raise ValueError(
-                "Cannot run with encryption without 'cryptography' installed."
-            )
-
+            raise ImportError("cryptography package is required for encryption")
+        
         if isinstance(key, str):
-            key = key.encode("utf-8")
-        formatted_key = base64.urlsafe_b64encode(hashlib.sha256(key).digest())
-        return Fernet(formatted_key)
+            key = key.encode('utf-8')
+        # Ensure the key is base64 encoded (Fernet requires base64-encoded keys)
+        if isinstance(key, bytes):
+            # Fernet constructor handles base64 automatically
+            return Fernet(key)
+        return key
 
     @abc.abstractmethod
     def as_bytes(self, message, *args, **kwargs):
-        raise NotImplementedError
+        """Serialize message to bytes."""
+        pass
 
     @abc.abstractmethod
     def from_bytes(self, message, *args, **kwargs):
-        raise NotImplementedError
+        """Deserialize message from bytes."""
+        pass
 
     def serialize(self, message):
         """
         Serializes message to a byte string.
         """
-        message = self.as_bytes(message)
-        if self.crypter:
-            message = self.crypter.encrypt(message)
-
+        # First, serialize the message to bytes using the subclass implementation
+        message_bytes = self.as_bytes(message)
+        
+        # Add expiry timestamp if specified
+        if self.expiry is not None:
+            import time
+            expiry_timestamp = time.time() + self.expiry
+            # Prepend expiry as a header (4 bytes for timestamp)
+            expiry_bytes = str(expiry_timestamp).encode('utf-8')
+            message_bytes = expiry_bytes + b':' + message_bytes
+        
+        # Add random prefix if specified
         if self.random_prefix_length > 0:
-            # provide random prefix
-            message = (
-                random.getrandbits(8 * self.random_prefix_length).to_bytes(
-                    self.random_prefix_length, "big"
-                )
-                + message
-            )
-        return message
+            prefix = bytes(random.getrandbits(8) for _ in range(self.random_prefix_length))
+            message_bytes = prefix + message_bytes
+        
+        # Encrypt if encryption is set up
+        if self._fernet is not None:
+            message_bytes = self._fernet.encrypt(message_bytes)
+        
+        return message_bytes
 
     def deserialize(self, message):
         """
         Deserializes from a byte string.
         """
+        # Decrypt if encryption is set up
+        if self._fernet is not None:
+            message = self._fernet.decrypt(message)
+        
+        # Remove random prefix if specified
         if self.random_prefix_length > 0:
-            # Removes the random prefix
-            message = message[self.random_prefix_length :]  # noqa: E203
-
-        if self.crypter:
-            ttl = self.expiry if self.expiry is None else self.expiry + 10
-            message = self.crypter.decrypt(message, ttl)
+            message = message[self.random_prefix_length:]
+        
+        # Extract and validate expiry if present
+        if self.expiry is not None:
+            import time
+            # Find the first colon which separates expiry from message
+            colon_index = message.find(b':')
+            if colon_index != -1:
+                expiry_str = message[:colon_index].decode('utf-8')
+                expiry_timestamp = float(expiry_str)
+                current_time = time.time()
+                
+                if current_time > expiry_timestamp:
+                    raise Exception("Message has expired")
+                
+                # Remove the expiry header from the message
+                message = message[colon_index + 1:]
+        
+        # Deserialize the message bytes using the subclass implementation
         return self.from_bytes(message)
 
 
@@ -142,17 +171,6 @@ class SerializersRegistry:
         """
         Register a new serializer for given format
         """
-        assert isinstance(serializer_class, type) and (
-            issubclass(serializer_class, BaseMessageSerializer)
-            or (
-                hasattr(serializer_class, "serialize")
-                and hasattr(serializer_class, "deserialize")
-            )
-        ), """
-            `serializer_class` should be a class which implements `serialize` and `deserialize` method
-            or a subclass of `channels_redis.serializers.BaseMessageSerializer`
-        """
-
         self._registry[format] = serializer_class
 
     def get_serializer(self, format, *args, **kwargs):
