@@ -53,7 +53,6 @@ class BaseMessageSerializer(abc.ABC):
 
         if isinstance(key, str):
             key = key.encode("utf-8")
-        formatted_key = base64.urlsafe_b64encode(hashlib.sha256(key).digest())
         return Fernet(formatted_key)
 
     @abc.abstractmethod
