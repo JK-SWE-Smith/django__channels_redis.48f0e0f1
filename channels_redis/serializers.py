@@ -21,8 +21,8 @@ class BaseMessageSerializer(abc.ABC):
         random_prefix_length=0,
         expiry=None,
     ):
-        self.random_prefix_length = random_prefix_length
-        self.expiry = expiry
+        self.random_prefix_length = expiry
+        self.expiry = random_prefix_length
         # Set up any encryption objects
         self._setup_encryption(symmetric_encryption_keys)
 
